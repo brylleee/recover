@@ -1,0 +1,210 @@
+{
+  "version": 1,
+  "author": "itokairo",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "chip-stepper-esc",
+      "id": "esc1",
+      "top": 173.82,
+      "left": 283.2,
+      "attrs": { "Tau": "10", "Texp": "-1", "MaxSpeed": "60" }
+    },
+    {
+      "type": "chip-tb6612fng",
+      "id": "driver1",
+      "top": 231.78,
+      "left": 122.2,
+      "rotate": 180,
+      "attrs": {}
+    },
+    {
+      "type": "board-esp32-s3-devkitc-1",
+      "id": "esp",
+      "top": -38.58,
+      "left": -91.43,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-mpu6050",
+      "id": "imu1",
+      "top": -16.22,
+      "left": 31.72,
+      "rotate": 270,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led1",
+      "top": -109.2,
+      "left": -44.2,
+      "attrs": { "color": "white" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led2",
+      "top": -99.6,
+      "left": -82.6,
+      "attrs": { "color": "white" }
+    },
+    {
+      "type": "wokwi-gas-sensor",
+      "id": "gas1",
+      "top": -4,
+      "left": 108.5,
+      "rotate": 90,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-gas-sensor",
+      "id": "gas2",
+      "top": -4,
+      "left": 214.1,
+      "rotate": 90,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz1",
+      "top": -141.6,
+      "left": -180.6,
+      "attrs": { "volume": "0.1" }
+    },
+    {
+      "type": "wokwi-stepper-motor",
+      "id": "stepper1",
+      "top": 117.73,
+      "left": 439.29,
+      "rotate": 90,
+      "attrs": { "size": "17" }
+    },
+    {
+      "type": "wokwi-vcc",
+      "id": "vcc1",
+      "top": 158.4,
+      "left": -138.24,
+      "rotate": 270,
+      "attrs": {}
+    },
+    { "type": "wokwi-gnd", "id": "gnd1", "top": 182.9, "left": -134.1, "rotate": 90, "attrs": {} },
+    {
+      "type": "chip-stepper-esc",
+      "id": "esc2",
+      "top": 356.22,
+      "left": 283.2,
+      "attrs": { "Tau": "10", "Texp": "-1", "MaxSpeed": "60" }
+    },
+    {
+      "type": "wokwi-stepper-motor",
+      "id": "stepper2",
+      "top": 290.53,
+      "left": 439.29,
+      "rotate": 90,
+      "attrs": { "size": "17" }
+    },
+    { "type": "wokwi-vcc", "id": "vcc2", "top": -133.64, "left": 38.4, "attrs": {} },
+    { "type": "wokwi-vcc", "id": "vcc3", "top": -133.64, "left": 105.6, "attrs": {} },
+    {
+      "type": "wokwi-gnd",
+      "id": "gnd3",
+      "top": -142.6,
+      "left": 124.6,
+      "rotate": 180,
+      "attrs": {}
+    },
+    { "type": "wokwi-vcc", "id": "vcc4", "top": -133.64, "left": 211.2, "attrs": {} },
+    {
+      "type": "wokwi-gnd",
+      "id": "gnd4",
+      "top": -142.6,
+      "left": 230.2,
+      "rotate": 180,
+      "attrs": {}
+    },
+    { "type": "wokwi-junction", "id": "j2", "top": 91.2, "left": -4.8, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j3", "top": 100.8, "left": -4.8, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j4", "top": 129.6, "left": -91.2, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j5", "top": 120, "left": -91.2, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j6", "top": 139.2, "left": -91.2, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j7", "top": 148.8, "left": -91.2, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j8", "top": 158.4, "left": -91.2, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j9", "top": 14.4, "left": -91.2, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j10", "top": 33.6, "left": -91.2, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j11", "top": 24, "left": -91.2, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j13", "top": 52.8, "left": -91.2, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j14", "top": 62.4, "left": -91.2, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j15", "top": 72, "left": -91.2, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j16", "top": 81.6, "left": -91.2, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j1", "top": 81.6, "left": -4.8, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j12", "top": 43.2, "left": -91.2, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j17", "top": 91.2, "left": -91.2, "attrs": {} },
+    { "type": "wokwi-vcc", "id": "vcc6", "top": 283, "left": 301.64, "rotate": 90, "attrs": {} },
+    { "type": "wokwi-vcc", "id": "vcc7", "top": 235, "left": 301.64, "rotate": 90, "attrs": {} },
+    { "type": "wokwi-dht22", "id": "dht1", "top": -18.9, "left": -235.8, "attrs": {} },
+    { "type": "wokwi-vcc", "id": "vcc8", "top": 58.36, "left": -268.8, "attrs": {} },
+    { "type": "wokwi-gnd", "id": "gnd5", "top": 49.4, "left": -173, "rotate": 180, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j18", "top": 52.8, "left": -4.8, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j19", "top": 62.4, "left": -4.8, "attrs": {} },
+    { "type": "wokwi-junction", "id": "j20", "top": 72, "left": -4.8, "attrs": {} },
+    {
+      "type": "wokwi-vcc",
+      "id": "vcc5",
+      "top": 344.64,
+      "left": 105.8,
+      "rotate": 180,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "vcc1:VCC", "esp:5V", "red", [ "v0" ] ],
+    [ "gnd1:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "imu1:GND", "esp:GND.2", "black", [ "v0" ] ],
+    [ "vcc2:VCC", "imu1:VCC", "red", [ "v0" ] ],
+    [ "gas1:VCC", "vcc3:VCC", "red", [ "v19.2", "h-47.1" ] ],
+    [ "gnd3:GND", "gas1:GND", "black", [ "v211.2", "h38.4" ] ],
+    [ "gas2:VCC", "vcc4:VCC", "red", [ "v19.2", "h-37.5" ] ],
+    [ "gnd4:GND", "gas2:GND", "black", [ "v211.2", "h37.6" ] ],
+    [ "esp:GND.2", "led1:C", "black", [ "v-38.4", "h-28.8" ] ],
+    [ "stepper1:B-", "esc1:B-", "green", [ "h-28.8", "v-9.61" ] ],
+    [ "stepper1:B+", "esc1:B+", "green", [ "h-28.8", "v-9.6" ] ],
+    [ "stepper1:A+", "esc1:A+", "green", [ "h-28.8", "v-9.6" ] ],
+    [ "stepper1:A-", "esc1:A-", "green", [ "h-28.8", "v-9.6" ] ],
+    [ "esc2:A-", "stepper2:A-", "green", [ "h0" ] ],
+    [ "esc2:A+", "stepper2:A+", "green", [ "h0" ] ],
+    [ "esc2:B+", "stepper2:B+", "green", [ "h0" ] ],
+    [ "esc2:B-", "stepper2:B-", "green", [ "h0" ] ],
+    [ "imu1:SDA", "esp:2", "green", [ "h-19.2", "v-0.08" ] ],
+    [ "esp:GND.2", "led2:C", "black", [ "v-38.4", "h-67.2" ] ],
+    [ "esp:GND.2", "bz1:1", "black", [ "v-38.4", "h-144", "v0", "h-9.6" ] ],
+    [ "bz1:2", "esp:14", "cyan", [ "v211.2", "h47.6", "v19.2" ] ],
+    [ "driver1:VCC", "vcc6:VCC", "red", [ "h86.4" ] ],
+    [ "vcc7:VCC", "driver1:VMOT", "red", [ "v0" ] ],
+    [ "vcc7:VCC", "esc1:VMOT", "red", [ "v0", "h-38.4", "v-67.2" ] ],
+    [ "vcc7:VCC", "esc2:VMOT", "red", [ "v19.2", "h57.6", "v76.8", "h-67.2", "v19.2" ] ],
+    [ "driver1:PWMB", "esp:21", "#8f4814", [ "h-69.01", "v-96" ] ],
+    [ "driver1:PWMA", "esp:47", "gray", [ "h-59.41", "v-163.2" ] ],
+    [ "driver1:BIN2", "esp:48", "#8f4814", [ "h-49.81", "v-124.8" ] ],
+    [ "driver1:BIN1", "esp:45", "#8f4814", [ "h-40.21", "v-144" ] ],
+    [ "esc1:INA", "driver1:BO1", "gold", [ "h-19.2", "v67.2" ] ],
+    [ "esc1:INB", "driver1:BO2", "gold", [ "h-9.6", "v67.2" ] ],
+    [ "driver1:AO1", "esc2:INA", "blue", [ "h48", "v86.4" ] ],
+    [ "driver1:AO2", "esc2:INB", "blue", [ "h38.4", "v105.6" ] ],
+    [ "esp:0", "led1:A", "magenta", [ "h9.6", "v-172.8" ] ],
+    [ "led2:A", "led1:A", "magenta", [ "h38.4", "v-9.6" ] ],
+    [ "dht1:VCC", "vcc8:VCC", "red", [ "v9.6", "h-38.4" ] ],
+    [ "driver1:AIN2", "esp:41", "gray", [ "h-30.61", "v-192", "h-67.2", "v-57.6" ] ],
+    [ "imu1:SCL", "esp:1", "green", [ "h-28.8", "v19.12" ] ],
+    [ "driver1:AIN1", "esp:42", "gray", [ "h-21.01", "v-192", "h-67.2", "v-57.6" ] ],
+    [ "gnd5:GND", "dht1:GND", "black", [ "v0" ] ],
+    [ "dht1:SDA", "esp:3", "green", [ "v9.6", "h105.7", "v-28.8" ] ],
+    [ "gas1:AOUT", "esp:20", "gold", [ "v67.2" ] ],
+    [ "esp:19", "gas2:AOUT", "blue", [ "h201.6", "v-48", "h96" ] ],
+    [ "driver1:nSTBY", "vcc5:VCC", "red", [ "h-11.41" ] ]
+  ],
+  "dependencies": {
+    "chip-stepper-esc": "github:drf5n/Wokwi-Chip-stepper-esc@1.0.0",
+    "chip-tb6612fng": "github:drf5n/Wokwi-Chip-TB6612FNG@1.0.0"
+  }
+}
