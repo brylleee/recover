@@ -13,9 +13,159 @@
 #include "config.h"
 #include "servers.h"
 
-httpd_handle_t stream_httpd = NULL;
-httpd_handle_t control_httpd = NULL;
-httpd_handle_t sensor_httpd = NULL;
+#include <ArduinoJson.h>
+#include "logging.h"
+
+httpd_handle_t app_httpd = NULL; 
+
+// Target speeds requested by the phone
+int target_motor_l = 0;
+int target_motor_r = 0;
+
+static esp_err_t ws_handler(httpd_req_t *req) {
+    if (req->method == HTTP_GET) return ESP_OK;
+
+    httpd_ws_frame_t ws_pkt;
+    uint8_t *buf = NULL;
+    memset(&ws_pkt, 0, sizeof(httpd_ws_frame_t));
+    ws_pkt.type = HTTPD_WS_TYPE_TEXT;
+
+    esp_err_t ret = httpd_ws_recv_frame(req, &ws_pkt, 0);
+    if (ret != ESP_OK) return ret;
+
+    if (ws_pkt.len > 0) {
+        buf = (uint8_t*)calloc(1, ws_pkt.len + 1);
+        if (buf == NULL) return ESP_ERR_NO_MEM;
+        
+        ws_pkt.payload = buf;
+        ret = httpd_ws_recv_frame(req, &ws_pkt, ws_pkt.len);
+        
+        if (ret == ESP_OK) {
+            StaticJsonDocument<256> doc;
+            DeserializationError error = deserializeJson(doc, buf);
+
+            if (!error) {
+                // --- Update Target Speeds ---
+                if (doc.containsKey("motor_l")) {
+                    udp_log("motor l");
+                    long val = doc["motor_l"];
+                    target_motor_l = val * (MOTOR_MAX_PWM / 10);
+                }
+
+                if (doc.containsKey("motor_r")) {
+                    udp_log("motor r");
+                    long val = doc["motor_r"];
+                    target_motor_r = val * (MOTOR_MAX_PWM / 10);
+                }
+
+                // --- LIGHTS & BUZZER (Instant) ---
+                if (doc.containsKey("lights")) {
+                    udp_log("lights on");
+                    analogWrite(LEDS_PIN, 255 - ((uint8_t)(doc["lights"])));
+                }
+                if (doc.containsKey("buzzer")) {
+                    udp_log("buzzer on");
+                    analogWrite(BUZZER_PIN, doc["buzzer"]);
+                }
+            } else {
+                Serial.println("Failed to parse JSON command");
+                udp_log("Failed to parse JSON command");
+            }
+        }
+        free(buf);
+    }
+    return ret;
+}
+
+void motor_control_task(void *pvParameters) {
+    while(true) {
+        if (target_motor_l > 0) {
+            digitalWrite(LTRACK_INA_PIN, HIGH);
+            digitalWrite(LTRACK_INB_PIN, LOW);
+            analogWrite(LTRACK_SPEED_PIN, target_motor_l);
+        } else if (target_motor_l < 0) {
+            digitalWrite(LTRACK_INA_PIN, LOW);
+            digitalWrite(LTRACK_INB_PIN, HIGH);
+            analogWrite(LTRACK_SPEED_PIN, abs(target_motor_l));
+        } else {
+            digitalWrite(LTRACK_INA_PIN, LOW);
+            digitalWrite(LTRACK_INB_PIN, LOW);
+            analogWrite(LTRACK_SPEED_PIN, 0);
+        }
+
+        if (target_motor_r > 0) {
+            digitalWrite(RTRACK_INA_PIN, HIGH);
+            digitalWrite(RTRACK_INB_PIN, LOW);
+            analogWrite(RTRACK_SPEED_PIN, target_motor_r);
+        } else if (target_motor_r < 0) {
+            digitalWrite(RTRACK_INA_PIN, LOW);
+            digitalWrite(RTRACK_INB_PIN, HIGH);
+            analogWrite(RTRACK_SPEED_PIN, abs(target_motor_r));
+        } else {
+            digitalWrite(RTRACK_INA_PIN, LOW);
+            digitalWrite(RTRACK_INB_PIN, LOW);
+            analogWrite(RTRACK_SPEED_PIN, 0);
+        }
+
+        vTaskDelay(10 / portTICK_PERIOD_MS); 
+    }
+}
+
+// FreeRTOS Task to push sensor data
+void sensor_update_task(void *pvParameters) {
+    while (true) {
+        if (app_httpd == NULL) {
+            vTaskDelay(1000 / portTICK_PERIOD_MS);
+            continue;
+        }
+
+        StaticJsonDocument<384> doc; // Buffer for sensor JSON
+
+        if (xSemaphoreTake(mutex, portMAX_DELAY) == pdTRUE) {
+            doc["temp"]         = temp;
+            doc["humid"]        = humid;
+            doc["acceleration"] = acceleration;
+            doc["x"]            = orientation_x;
+            doc["y"]            = orientation_y;
+            doc["z"]            = orientation_z;
+            doc["co"]           = co_ppm;
+            doc["lpg"]          = lpg_ppm;
+            doc["smoke"]        = smoke_ppm;
+            doc["co2"]          = co2_ppm;
+            doc["nh3"]          = nh3_ppm;
+            
+            xSemaphoreGive(mutex);
+        }
+
+        char json_str[384];
+        size_t len = serializeJson(doc, json_str);
+
+        // Prepare the WebSocket frame
+        httpd_ws_frame_t ws_pkt;
+        memset(&ws_pkt, 0, sizeof(httpd_ws_frame_t));
+        ws_pkt.payload = (uint8_t*)json_str;
+        ws_pkt.len = len;
+        ws_pkt.type = HTTPD_WS_TYPE_TEXT;
+
+        // Broadcast to all active WebSocket clients
+        size_t max_clients = 8;
+        int client_fds[8];
+        size_t clients = max_clients;
+        
+        if (httpd_get_client_list(app_httpd, &clients, client_fds) == ESP_OK) {
+            for (size_t i = 0; i < clients; ++i) {
+                int sock = client_fds[i];
+                // Check if the client is connected via WebSocket
+                if (httpd_ws_get_fd_info(app_httpd, sock) == HTTPD_WS_CLIENT_WEBSOCKET) {
+                    httpd_ws_send_frame_async(app_httpd, sock, &ws_pkt);
+                }
+            }
+        }
+
+        // Push data every 100ms (10Hz)
+        vTaskDelay(100 / portTICK_PERIOD_MS); 
+    }
+}
 
 static esp_err_t stream_handler(httpd_req_t *req){
   camera_fb_t * fb = NULL;
@@ -30,7 +180,7 @@ static esp_err_t stream_handler(httpd_req_t *req){
   }
 
   while(true){
-    delay(100);
+    vTaskDelay(30);
     fb = esp_camera_fb_get();
     if (!fb) {
       Serial.println("Camera capture failed");
@@ -86,23 +236,9 @@ static esp_err_t profontwindows_handler(httpd_req_t* req) {
   if(res != ESP_OK) {
     return res;
   }
+  
+  httpd_resp_send(req, profont, sizeof(profont) / sizeof(uint8_t));
 
-  size_t chunk_size = 512;
-  char* chunk_buffer = (char*)malloc(chunk_size);
-
-  File index = SD_MMC.open("/profont.woff", FILE_READ);
-  while(index.available()) {
-    size_t bytes_read = index.read((uint8_t*)chunk_buffer, chunk_size);
-
-    if(bytes_read > 0) {
-      httpd_resp_send_chunk(req, chunk_buffer, bytes_read);
-    }
-  }
-
-  free(chunk_buffer);
-  index.close();
-
-  httpd_resp_send_chunk(req, NULL, 0);
   return ESP_OK;
 }
 
@@ -119,187 +255,67 @@ static esp_err_t index_handler(httpd_req_t* req) {
     return res;
   }
 
-  size_t chunk_size = 512;
-  char* chunk_buffer = (char*)malloc(chunk_size);
+  httpd_resp_send(req, index_page, sizeof(index_page) / sizeof(char));
 
-  File index = SD_MMC.open("/index.html", FILE_READ);
-  while(index.available()) {
-    size_t bytes_read = index.read((uint8_t*)chunk_buffer, chunk_size);
-
-    if(bytes_read > 0) {
-      httpd_resp_send_chunk(req, chunk_buffer, bytes_read);
-    }
-  }
-
-  free(chunk_buffer);
-  index.close();
-
-  httpd_resp_send_chunk(req, NULL, 0);
   return ESP_OK;
 }
+
+httpd_handle_t stream_httpd = NULL; 
 
 void startCameraServer() {
-  httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-  config.server_port = 80;
+    httpd_config_t config_app = HTTPD_DEFAULT_CONFIG();
+    config_app.server_port = 80;
+    config_app.ctrl_port = 32768;
+    config_app.max_uri_handlers = 8; 
 
-  httpd_uri_t stream_uri = {
-    .uri       = "/stream",
-    .method    = HTTP_GET,
-    .handler   = stream_handler,
-    .user_ctx  = NULL
-  };
+    httpd_uri_t index_uri = {
+        .uri       = "/",
+        .method    = HTTP_GET,
+        .handler   = index_handler,
+        .user_ctx  = NULL
+    };
 
-  httpd_uri_t index_uri = {
-    .uri       = "/",
-    .method    = HTTP_GET,
-    .handler   = index_handler,
-    .user_ctx  = NULL
-  };
+    httpd_uri_t profontwindows_uri = {
+        .uri       = "/profont.woff",
+        .method    = HTTP_GET,
+        .handler   = profontwindows_handler,
+        .user_ctx  = NULL
+    };
 
-  httpd_uri_t profontwindows_uri = {
-    .uri       = "/profont.woff",
-    .method    = HTTP_GET,
-    .handler   = profontwindows_handler,
-    .user_ctx  = NULL
-  };
-  
-  if(httpd_start(&stream_httpd, &config) == ESP_OK) {
-    httpd_register_uri_handler(stream_httpd, &stream_uri);
-    httpd_register_uri_handler(stream_httpd, &index_uri);
-    httpd_register_uri_handler(stream_httpd, &profontwindows_uri);
-  }
-}
+    httpd_uri_t ws_uri = {
+        .uri        = "/ws",
+        .method     = HTTP_GET,
+        .handler    = ws_handler,
+        .user_ctx   = NULL,
+        .is_websocket = true
+    };
 
-// ------------------
-
-// Read and return sensor data
-static esp_err_t readsensors_handler(httpd_req_t* req) {
-  esp_err_t err = ESP_OK;
-
-  httpd_resp_set_hdr(req, "Content-Type", "text/event-stream");
-  httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
-  httpd_resp_set_hdr(req, "Connection", "keep-alive");
-  httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
-
-  const char* sensor_data_fmt = "data: temp=%.2f&humid=%.2f&acceleration=%.1f&x=%.2f&y=%.2f&z=%.2f&co=%.1f&lpg=%1.f&smoke=%.1f&co2=%.1f&nh3=%.1f&lights=%d&buzzer=%d\n\n";
-  char sensor_data[200];
-  int len;
-
-  while(true) {
-    if(xSemaphoreTake(mutex, portMAX_DELAY) == pdTRUE) {
-      len = snprintf(sensor_data, sizeof(sensor_data), sensor_data_fmt, temp, humid, acceleration, 
-        orientation_x, orientation_y, orientation_z, 
-        co_ppm, lpg_ppm, smoke_ppm, co2_ppm, nh3_ppm, 
-        lights, buzzer
-      );
-      
-      xSemaphoreGive(mutex);
-    }
-
-    esp_err_t res = httpd_resp_send_chunk(req, sensor_data, len);
-
-    if(res != ESP_OK) {
-      break;
-    }
-
-    delay(100);
-  }
-
-  return ESP_OK;
-}
-
-// Receive and process commands
-static esp_err_t command_handler(httpd_req_t* req) {
-  esp_err_t err = ESP_OK;
-
-  size_t query_len = httpd_req_get_url_query_len(req) + 1;
-  char query_str[70];
-
-  //motor_l=100&motor_2=100&lights=1&buzzer=1&stdby=0&emergency=0
-  if(query_len > 1 && query_len < sizeof(query_str)) {
-    char query_val[10];
-
-    httpd_req_get_url_query_str(req, query_str, query_len);
-
-    if(httpd_query_key_value(query_str, "lights", query_val, sizeof(query_val)) == ESP_OK) {
-      analogWrite(LEDS_PIN, strtoul(query_val, NULL, 10));
-    }
-
-    if(httpd_query_key_value(query_str, "buzzer", query_val, sizeof(query_val)) == ESP_OK) {
-      analogWrite(BUZZER_PIN, strtoul(query_val, NULL, 10));
-    }
-
-    if(httpd_query_key_value(query_str, "motor_l", query_val, sizeof(query_val)) == ESP_OK) {
-      long val = strtol(query_val, NULL, 10);
-
-      analogWrite(LTRACK_SPEED_PIN, abs(val) * (MOTOR_MAX_PWM/10));
-
-      if(val > 0) {
-        digitalWrite(LTRACK_INA_PIN, HIGH);
-        digitalWrite(LTRACK_INB_PIN, LOW);
-      } else if(val < 0) {
-        digitalWrite(LTRACK_INA_PIN, LOW);
-        digitalWrite(LTRACK_INB_PIN, HIGH);
-      } else {
-        analogWrite(LTRACK_SPEED_PIN, 0);
+    if (httpd_start(&app_httpd, &config_app) == ESP_OK) {
+        httpd_register_uri_handler(app_httpd, &index_uri);
+        httpd_register_uri_handler(app_httpd, &profontwindows_uri);
+        httpd_register_uri_handler(app_httpd, &ws_uri);
+        
+        Serial.println("Control/WS Server Started on Port 80");
+        udp_log("Control/WS Server Started on Port 80");
+        
+        xTaskCreatePinnedToCore(sensor_update_task, "SensorTask", 4096, NULL, 1, NULL, 1);
+        xTaskCreatePinnedToCore(motor_control_task, "MotorTask", 2048, NULL, 2, NULL, 1);
       }
+
+    httpd_config_t config_stream = HTTPD_DEFAULT_CONFIG();
+    config_stream.server_port = 81;
+    config_stream.ctrl_port = 32769;
+
+    httpd_uri_t stream_uri = {
+        .uri       = "/stream",
+        .method    = HTTP_GET,
+        .handler   = stream_handler,
+        .user_ctx  = NULL
+    };
+
+    if (httpd_start(&stream_httpd, &config_stream) == ESP_OK) {
+        httpd_register_uri_handler(stream_httpd, &stream_uri);
+        Serial.println("Camera Stream Server Started on Port 81");
+        udp_log("Camera Stream Server Started on Port 81");
     }
-     
-    if(httpd_query_key_value(query_str, "motor_r", query_val, sizeof(query_val)) == ESP_OK) {
-       long val = strtol(query_val, NULL, 10);
-
-      analogWrite(RTRACK_SPEED_PIN, abs(val) * (MOTOR_MAX_PWM/10));
-
-      if(val > 0) {
-        digitalWrite(RTRACK_INA_PIN, LOW);
-        digitalWrite(RTRACK_INB_PIN, HIGH);
-      } else if(val < 0) {
-        digitalWrite(RTRACK_INA_PIN, HIGH);
-        digitalWrite(RTRACK_INB_PIN, LOW);
-      } else {
-        analogWrite(RTRACK_SPEED_PIN, 0);
-      }
-    }
-    
-    // STDBY
-
-    // EMERGENCY
-  }
-
-  httpd_resp_send(req, "", 0);
-  return ESP_OK;
-}
-
-void startSensorServer() {
-  httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-  config.server_port = 81;
-  config.ctrl_port = 32769;
-  
-  httpd_uri_t sensor_uri = {
-    .uri        = "/sensor",
-    .method     = HTTP_GET,
-    .handler    = readsensors_handler,
-    .user_ctx   = NULL
-  };
-
-  if(httpd_start(&sensor_httpd, &config) == ESP_OK) {
-    httpd_register_uri_handler(sensor_httpd, &sensor_uri);
-  }
-}
-
-void startControlServer() {
-  httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-  config.server_port = 82;
-  config.ctrl_port = 32770;
-
-  httpd_uri_t command_uri = {
-    .uri        = "/cmd",
-    .method     = HTTP_GET,
-    .handler    = command_handler,
-    .user_ctx   = NULL
-  };
-
-  if(httpd_start(&control_httpd, &config) == ESP_OK) {
-    httpd_register_uri_handler(control_httpd, &command_uri);
-  }
 }

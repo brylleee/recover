@@ -90,8 +90,9 @@ For other changes, modify the `platform.ini` file.
 The `main.cpp` starts by setting up pin configurations that can be found at `config.h`, it starts three web servers:
 
 - Port 80: The main access panel and UI for end users; contains controls for the entire robot
-- Port 81: Streams sensor data every 100ms
-- Port 82: The gateway to send commands to the rover
+- Port 81: Camera stream
+
+Sensor data and actuator controls are sent via websockets
 
 These web servers can be found at `servers.cpp`.
 

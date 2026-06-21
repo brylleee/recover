@@ -2,13 +2,13 @@
 #define CONFIG_H
 
 // TB6612FNG Pins
-#define LTRACK_SPEED_PIN  47
-#define LTRACK_INA_PIN    42
-#define LTRACK_INB_PIN    41
-#define RTRACK_SPEED_PIN  21
-#define RTRACK_INA_PIN    45
-#define RTRACK_INB_PIN    48
-#define MOTOR_MAX_PWM    170
+#define RTRACK_SPEED_PIN  47
+#define RTRACK_INA_PIN    42
+#define RTRACK_INB_PIN    41
+#define LTRACK_SPEED_PIN  21
+#define LTRACK_INA_PIN    45
+#define LTRACK_INB_PIN    48
+#define MOTOR_MAX_PWM    190
 
 // MPU6050
 #define MPU_SCL_PIN   1

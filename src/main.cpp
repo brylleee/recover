@@ -2,8 +2,6 @@
 
 #include "Arduino.h"
 
-#include "SD_MMC.h"
-
 #include "DHT.h"
 #include <MPU6050_light.h>
 #include <Wire.h>
@@ -13,6 +11,7 @@
 #include "esp_camera.h"
 #include "servers.h"
 #include "config.h"
+#include "logging.h"
 
 void initTB6612FNG();
 void initCamera();
@@ -52,9 +51,8 @@ MPU6050 mpu(Wire);
 
 void setup() {
     Serial.begin(115200);
-    Serial.setDebugOutput(false);
 
-    initSD();
+    // initSD();
     initDHT();
     initLEDS();
     initTB6612FNG();
@@ -62,26 +60,28 @@ void setup() {
     initCamera();
 
     Serial.println("[+] Allocating mutex...");
+    //udp_log("[+] Allocating mutex...");
     mutex = xSemaphoreCreateMutex();
     if(mutex == NULL) {
         Serial.println("[!] Unable to create mutex!");
+        udp_log("[!] Unable to create mutex!");
         return;
     }
 
     Serial.println("[+] Setting up WiFi...");
+    //udp_log("[+] Setting up WiFi...");
     WiFi.mode(WIFI_AP);
     WiFi.softAPConfig(apIP, apIP, IPAddress(255, 255, 255, 0));
     WiFi.softAP(SSID, PASSWD);
 
     Serial.print("[+] Camera Stream Ready! Go to: http://");
     Serial.println(WiFi.localIP());
+    udp_log("[+] Camera Stream Ready! Go to: http://");
+    udp_log(WiFi.localIP().toString().c_str());
     
     Serial.println("[+] Starting camera streaming...");
+    udp_log("[+] Starting camera streaming...");
     startCameraServer();
-    Serial.println("[+] Starting control server handler...");
-    startControlServer();
-    Serial.println("[+] Starting sensor data streaming...");
-    startSensorServer();
 }
 
 void loop() {
@@ -112,14 +112,6 @@ void loop() {
 }
 
 // --------------
-
-void initSD() {
-    Serial.println("[+] SD Card initializing...");
-    SD_MMC.setPins(39, 38, 40);
-    if(!SD_MMC.begin("/sdcard", true)) {
-        Serial.println("[!] SD Card cannot be initialized!");
-    }
-}
 
 void initTB6612FNG() {
     Serial.println("[+] Setting up TB6612FNG pinouts...");
@@ -161,13 +153,12 @@ void initCamera() {
     config.pin_pwdn = PWDN_GPIO_NUM;
     config.pin_reset = RESET_GPIO_NUM;
 
-    config.xclk_freq_hz = 10000000; // Dropped to 10MHz for stability
-    config.pixel_format = PIXFORMAT_JPEG; 
-    
+    config.xclk_freq_hz = 5000000;
+    config.pixel_format = PIXFORMAT_JPEG;
 
-    config.frame_size = FRAMESIZE_VGA; // 640x480 (Safe start)
-    config.jpeg_quality = 10;
-    config.fb_count = 2;
+    config.frame_size = FRAMESIZE_HD; // 640x480 (Safe start)
+    config.jpeg_quality = 15;
+    config.fb_count = 4;
     
     // Camera init
     esp_err_t err = esp_camera_init(&config);
@@ -179,7 +170,8 @@ void initCamera() {
     // --- OV3660 FIXES ---
     sensor_t * s = esp_camera_sensor_get();
     if (s->id.PID == OV3660_PID) {
-        s->set_vflip(s, 1);
+        s->set_vflip(s, 0);
+        s->set_hmirror(s, 1);
         s->set_brightness(s, 1);
         s->set_saturation(s, 0);
     }
@@ -198,7 +190,7 @@ void initMPU() {
 void initLEDS() {
     Serial.println("[+] Setting up LEDs...");
     pinMode(LEDS_PIN, OUTPUT);
-    digitalWrite(LEDS_PIN, LOW);
+    digitalWrite(LEDS_PIN, HIGH);
 }
 
 void initDHT() {
